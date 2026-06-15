@@ -1,0 +1,22 @@
+# ServiceMonitor — tells Prometheus to scrape a service.
+#
+# Apply this in the same namespace as your app.
+# kube-prometheus-stack's Prometheus will discover it automatically
+# because monitoring/values.yaml sets serviceMonitorSelector: {} (match all).
+#
+# Replace the fields marked CHANGE_ME.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: CHANGE_ME          # e.g. my-app
+  namespace: CHANGE_ME     # namespace your app runs in
+  labels:
+    release: kube-prometheus-stack   # required for Prometheus discovery
+spec:
+  selector:
+    matchLabels:
+      CHANGE_ME: CHANGE_ME   # must match a label on your app's Service
+  endpoints:
+    - port: metrics          # must match the named port on your Service
+      path: /metrics
+      interval: 30s

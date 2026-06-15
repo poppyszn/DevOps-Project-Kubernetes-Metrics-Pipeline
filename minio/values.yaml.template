@@ -1,0 +1,40 @@
+rootUser: CHANGE_ME
+rootPassword: CHANGE_ME
+
+replicas: 1
+mode: standalone
+
+persistence:
+  enabled: true
+  storageClass: local-path
+  size: 20Gi
+
+resources:
+  requests:
+    memory: 512Mi
+    cpu: 100m
+  limits:
+    memory: 1Gi
+
+# Thanos needs a bucket pre-created — set this to create it on startup
+buckets:
+  - name: thanos
+    policy: none
+    purge: false
+
+# Console (UI) exposed through ingress; S3 API stays internal
+consoleIngress:
+  enabled: true
+  ingressClassName: traefik
+  hosts:
+    - minio.YOUR_DOMAIN    # plain string — NOT a host/paths object
+  tls:
+    - secretName: minio-console-tls
+      hosts:
+        - minio.YOUR_DOMAIN
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+
+ingress:
+  enabled: false   # S3 API stays cluster-internal; Thanos reaches it via ClusterDNS

@@ -1,0 +1,71 @@
+prometheus:
+  thanosService:
+    enabled: true   # exposes gRPC port 10901 for Thanos Query to reach the sidecar
+
+  prometheusSpec:
+    retention: 2h   # short — Thanos sidecar ships blocks to MinIO for long-term storage
+
+    # Watch ServiceMonitors in all namespaces so any app can be instrumented
+    serviceMonitorSelector: {}
+    serviceMonitorNamespaceSelector: {}
+
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: local-path   # change to your cluster's storage class
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 10Gi
+
+    thanos:
+      image: quay.io/thanos/thanos:v0.35.1
+      objectStorageConfig:
+        name: thanos-objstore   # secret must exist before install — see thanos/INSTALL.md
+        key: objstore.yml
+
+grafana:
+  adminPassword: "CHANGE_ME"
+
+  grafana.ini:
+    server:
+      root_url: https://grafana.YOUR_DOMAIN
+    security:
+      allow_embedding: true   # required for public dashboard sharing / iframes
+
+  ingress:
+    enabled: true
+    ingressClassName: traefik   # change to nginx if using ingress-nginx
+    annotations:
+      cert-manager.io/cluster-issuer: "letsencrypt-prod"
+      traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+    hosts:
+      - grafana.YOUR_DOMAIN
+    tls:
+      - secretName: grafana-tls
+        hosts:
+          - grafana.YOUR_DOMAIN
+
+  sidecar:
+    dashboards:
+      enabled: true           # auto-loads ConfigMaps labelled grafana_dashboard: "1"
+      searchNamespace: ALL    # looks across all namespaces
+    datasources:
+      defaultDatasourceEnabled: false   # we define our own below
+
+  additionalDataSources:
+    - name: Thanos
+      uid: thanos
+      type: prometheus
+      url: http://thanos-query.thanos.svc.cluster.local:9090
+      access: proxy
+      isDefault: false
+    - name: Prometheus
+      uid: prometheus
+      type: prometheus
+      url: http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090
+      access: proxy
+      isDefault: false
+
+alertmanager:
+  enabled: false   # enable and configure when you need alerting

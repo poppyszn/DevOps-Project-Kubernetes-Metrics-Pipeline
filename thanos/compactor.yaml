@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: thanos-compactor
+  namespace: thanos
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: thanos-compactor
+  template:
+    metadata:
+      labels:
+        app: thanos-compactor
+    spec:
+      containers:
+      - name: thanos-compactor
+        image: quay.io/thanos/thanos:v0.35.1
+        args:
+        - compact
+        - --wait                          # run continuously rather than exit after one pass
+        - --http-address=0.0.0.0:9090
+        - --data-dir=/data
+        - --objstore.config-file=/etc/thanos/objstore.yml
+        - --retention.resolution-raw=30d  # keep raw samples for 30 days
+        - --retention.resolution-5m=90d   # keep 5-minute downsamples for 90 days
+        - --retention.resolution-1h=1y    # keep 1-hour downsamples for 1 year
+        ports:
+        - name: http
+          containerPort: 9090
+        volumeMounts:
+        - name: objstore
+          mountPath: /etc/thanos
+        - name: data
+          mountPath: /data
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            memory: 1Gi
+      volumes:
+      - name: objstore
+        secret:
+          secretName: thanos-objstore
+      - name: data
+        emptyDir: {}

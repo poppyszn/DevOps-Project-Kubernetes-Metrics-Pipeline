@@ -1,0 +1,158 @@
+---
+# Example dashboard ConfigMap — Grafana's sidecar auto-loads any ConfigMap
+# with the label grafana_dashboard: "1" from any namespace.
+#
+# This dashboard expects these custom metrics from an instrumented app:
+#   - app_page_views_total
+#   - app_section_views_total{section}
+#   - app_cta_clicks_total{label}
+#   - app_contact_form_submitted_total
+#
+# It also uses nginx-prometheus-exporter metrics (nginx_*) if you have
+# an nginx-exporter sidecar on your app pods.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-metrics-dashboard
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+data:
+  app-metrics.json: |
+    {
+      "id": null,
+      "uid": "app-metrics-example",
+      "title": "App Metrics",
+      "tags": ["app", "nginx"],
+      "timezone": "browser",
+      "schemaVersion": 38,
+      "version": 1,
+      "refresh": "30s",
+      "time": { "from": "now-24h", "to": "now" },
+      "templating": { "list": [] },
+      "panels": [
+        {
+          "id": 1,
+          "type": "stat",
+          "title": "Page Views (24h)",
+          "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "thanos" },
+          "options": {
+            "reduceOptions": { "calcs": ["sum"], "fields": "", "values": false },
+            "colorMode": "background", "graphMode": "none", "textMode": "auto"
+          },
+          "targets": [
+            { "expr": "increase(app_page_views_total[24h])", "legendFormat": "Views", "refId": "A", "instant": true }
+          ]
+        },
+        {
+          "id": 2,
+          "type": "stat",
+          "title": "Form Submissions (24h)",
+          "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "thanos" },
+          "options": {
+            "reduceOptions": { "calcs": ["sum"], "fields": "", "values": false },
+            "colorMode": "background", "graphMode": "none", "textMode": "auto"
+          },
+          "targets": [
+            { "expr": "increase(app_contact_form_submitted_total[24h])", "legendFormat": "Submissions", "refId": "A", "instant": true }
+          ]
+        },
+        {
+          "id": 3,
+          "type": "stat",
+          "title": "Active Connections",
+          "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "thanos" },
+          "options": {
+            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+            "colorMode": "background", "graphMode": "none", "textMode": "auto"
+          },
+          "targets": [
+            { "expr": "nginx_connections_active", "legendFormat": "Active", "refId": "A", "instant": true }
+          ]
+        },
+        {
+          "id": 4,
+          "type": "stat",
+          "title": "Requests / min",
+          "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "thanos" },
+          "fieldConfig": { "defaults": { "unit": "reqpm" } },
+          "options": {
+            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+            "colorMode": "background", "graphMode": "area", "textMode": "auto"
+          },
+          "targets": [
+            { "expr": "rate(nginx_http_requests_total[5m]) * 60", "legendFormat": "req/min", "refId": "A" }
+          ]
+        },
+        {
+          "id": 5,
+          "type": "timeseries",
+          "title": "Request Rate (nginx)",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+          "datasource": { "type": "prometheus", "uid": "thanos" },
+          "fieldConfig": { "defaults": { "unit": "reqps", "custom": { "lineWidth": 2, "fillOpacity": 10 } } },
+          "targets": [
+            { "expr": "rate(nginx_http_requests_total[5m])", "legendFormat": "Requests/s", "refId": "A" }
+          ]
+        },
+        {
+          "id": 6,
+          "type": "timeseries",
+          "title": "Page Views Rate",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+          "datasource": { "type": "prometheus", "uid": "thanos" },
+          "fieldConfig": { "defaults": { "unit": "short", "custom": { "lineWidth": 2, "fillOpacity": 10 } } },
+          "targets": [
+            { "expr": "rate(app_page_views_total[5m]) * 300", "legendFormat": "Page Views / 5m", "refId": "A" }
+          ]
+        },
+        {
+          "id": 7,
+          "type": "bargauge",
+          "title": "Section Views (all time)",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+          "datasource": { "type": "prometheus", "uid": "thanos" },
+          "options": {
+            "orientation": "horizontal",
+            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+            "displayMode": "gradient"
+          },
+          "targets": [
+            { "expr": "sort_desc(app_section_views_total)", "legendFormat": "{{section}}", "refId": "A", "instant": true }
+          ]
+        },
+        {
+          "id": 8,
+          "type": "bargauge",
+          "title": "CTA Clicks (all time)",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+          "datasource": { "type": "prometheus", "uid": "thanos" },
+          "options": {
+            "orientation": "horizontal",
+            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+            "displayMode": "gradient"
+          },
+          "targets": [
+            { "expr": "sort_desc(app_cta_clicks_total)", "legendFormat": "{{label}}", "refId": "A", "instant": true }
+          ]
+        },
+        {
+          "id": 9,
+          "type": "timeseries",
+          "title": "Nginx Connection States",
+          "gridPos": { "h": 7, "w": 24, "x": 0, "y": 20 },
+          "datasource": { "type": "prometheus", "uid": "thanos" },
+          "fieldConfig": { "defaults": { "unit": "short", "custom": { "lineWidth": 2, "fillOpacity": 5 } } },
+          "targets": [
+            { "expr": "nginx_connections_active",  "legendFormat": "Active",           "refId": "A" },
+            { "expr": "nginx_connections_waiting", "legendFormat": "Waiting (keepalive)", "refId": "B" },
+            { "expr": "nginx_connections_reading", "legendFormat": "Reading",          "refId": "C" },
+            { "expr": "nginx_connections_writing", "legendFormat": "Writing",          "refId": "D" }
+          ]
+        }
+      ]
+    }

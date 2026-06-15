@@ -1,0 +1,3 @@
+minio/values.yaml
+monitoring/values.yaml
+thanos/objstore-secret.yaml
